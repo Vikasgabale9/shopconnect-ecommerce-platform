@@ -15,7 +15,7 @@ spring:
   datasource:
     url: ${PAYMENT_DB_URL:jdbc:postgresql://localhost:5432/payment_db}
     username: ${POSTGRES_USER:commerce}
-    password: ${POSTGRES_PASSWORD:change_this_local_password}
+    password: ${POSTGRES_PASSWORD:TIGER}
   jpa:
     hibernate:
       ddl-auto: validate

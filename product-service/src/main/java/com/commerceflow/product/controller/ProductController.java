@@ -9,7 +9,7 @@ import org.springframework.data.domain.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
-
+import org.springframework.data.web.PageableDefault;
 @RestController
 @RequestMapping("/api/products")
 public class ProductController {

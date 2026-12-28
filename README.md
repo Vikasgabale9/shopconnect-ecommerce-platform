@@ -1,71 +1,428 @@
-# CommerceFlow — Event-Driven E-Commerce Microservices Platform
+# ShopConnect
 
-Backend-focused microservices portfolio project.
+### Event-Driven E-Commerce Microservices Platform
 
-## Cumulative phases
-- Phase 1: architecture and requirements
-- Phase 2: Maven multi-module foundation and local infrastructure
-- Phase 3: Eureka service registry and API Gateway
-- Phase 4: Product and Category APIs
-- Phase 5: Inventory stock and reservation lifecycle
-- Phase 6: Order Service with catalogue validation and price snapshots
-- Phase 7: Kafka event contracts and broker foundation
-- Phase 8: event-driven order-to-inventory reservation workflow
-- Phase 9: simulated payment processing and payment outcome events
-- Phase 10: order saga orchestration and inventory compensation
-- Phase 11: transactional outbox/inbox, retries and dead-letter handling
-- Phase 12: customer authentication, JWT and service authorization
-- Phase 13: unit and Testcontainers integration test coverage
-- Phase 14: metrics, health probes, tracing, Prometheus, Grafana and Tempo
-- Phase 15: container images, deployment Compose stack, CI, backups and operational runbooks
+ShopConnect is a backend-focused e-commerce platform built with Java 21,
+Spring Boot, Spring Cloud, PostgreSQL, Apache Kafka, and React. It uses
+independently deployable services to manage the product catalogue,
+customer authentication, inventory reservations, order lifecycle, and
+simulated payment processing.
+
+The project demonstrates distributed-system patterns used in commerce
+workflows, including event-driven communication, saga orchestration,
+transactional outbox/inbox processing, idempotent consumers, retries,
+and dead-letter handling.
+
+> **Project scope:** This repository is a portfolio/demo implementation.
+> Payment processing is simulated; no real payment provider is
+> connected. The Docker Compose deployment is a single-host demo setup,
+> not a highly available production deployment.
+
+## Contents
+
+-   [Architecture](#architecture)
+-   [Services](#services)
+-   [Technology Stack](#technology-stack)
+-   [Key Features](#key-features)
+-   [Order Processing Workflow](#order-processing-workflow)
+-   [Security](#security)
+-   [Observability](#observability)
+-   [Prerequisites](#prerequisites)
+-   [Local Setup](#local-setup)
+-   [Running the Frontend](#running-the-frontend)
+-   [Testing](#testing)
+-   [Deployment](#deployment)
+-   [Repository Structure](#repository-structure)
+-   [Engineering Notes](#engineering-notes)
+-   [Documentation](#documentation)
+-   [Author](#author)
+
+## Architecture
+
+ShopConnect follows a microservices architecture. The API Gateway is the
+client-facing entry point, Eureka provides service discovery, business
+services own their persistence, and Kafka carries asynchronous workflow
+events.
+
+``` mermaid
+flowchart TB
+    U[Customer] --> FE[React Frontend]
+    FE --> GW[Spring Cloud API Gateway]
+    GW --> AUTH[Auth Service]
+    GW --> PROD[Product Service]
+    GW --> ORD[Order Service]
+    GW --> INV[Inventory Service]
+    GW --> PAY[Payment Service]
+
+    REG[Eureka Service Registry]
+    GW -. discovery .-> REG
+    AUTH -. register .-> REG
+    PROD -. register .-> REG
+    ORD -. register .-> REG
+    INV -. register .-> REG
+    PAY -. register .-> REG
+
+    ORD <--> K[Apache Kafka]
+    INV <--> K
+    PAY <--> K
+
+    AUTH --> ADB[(auth_db)]
+    PROD --> PDB[(product_db)]
+    ORD --> ODB[(order_db)]
+    INV --> IDB[(inventory_db)]
+    PAY --> PAYDB[(payment_db)]
+```
+
+Business services communicate synchronously over HTTP where
+request/response validation is needed and asynchronously through Kafka
+for order workflow events. Each business service owns its database;
+services do not directly access another service's database or share
+persistence entities.
 
 ## Services
-- `service-registry`: Eureka server
-- `api-gateway`: Spring Cloud Gateway
-- `product-service`: catalogue and categories
-- `inventory-service`: stock and reservations
-- `order-service`: orders and order lifecycle
-- `payment-service`: simulated payment processing and payment queries
-- `event-contracts`: transport-only event envelope and event names
 
-Each business service owns its database. Cross-service communication uses HTTP for catalogue validation and Kafka for workflow events. No cross-service database access or shared persistence entities.
+  -----------------------------------------------------------------------
+  Module                              Responsibility
+  ----------------------------------- -----------------------------------
+  `service-registry`                  Eureka service registry
 
-## Requirements
-Java 21, Maven 3.9+, Docker Compose.
+  `api-gateway`                       Spring Cloud Gateway and
+                                      centralized request
+                                      routing/security
 
-Copy `.env.example` to `.env` and change local credentials. Never commit real credentials.
+  `auth-service`                      Customer authentication, password
+                                      hashing, and JWT issuance
 
-## Current workflow boundary
-Order creation writes `OrderCreated` to the Order Service transactional outbox. The relay publishes it to Kafka; Inventory consumes it and performs an all-or-nothing reservation across the order's distinct products. Inventory and Payment outcomes are persisted through outboxes and deduplicated through consumer inboxes. The saga commits or releases inventory and advances the order lifecycle. Delivery is at-least-once with idempotent handling; do not describe the system as globally exactly-once. See Phases 10–11 for failure and recovery semantics.
+  `product-service`                   Product catalogue and category APIs
 
+  `inventory-service`                 Stock management and reservation
+                                      lifecycle
 
-## Phase 9 — Simulated payments
-The Payment Service consumes successful inventory reservation events, persists a single simulated payment per order in `payment_db`, and publishes a payment success/failure event. Set `PAYMENT_SIMULATION_OUTCOME=SUCCESS` or `FAILURE` before starting Payment Service to select the deterministic demo result. No real payment provider is integrated. See `docs/phase-9-payment-service.md`.
+  `order-service`                     Order creation, order state, saga
+                                      coordination, and price snapshots
 
+  `payment-service`                   Simulated payment processing and
+                                      payment outcome events
 
-## Phase 10 — Saga orchestration
-Phase 10 coordinates payment outcomes with inventory finalization. Successful payment requests an atomic inventory commit before the order becomes `CONFIRMED`. Failed payment requests an atomic inventory release before the order becomes `PAYMENT_FAILED`. Explicit `FULFILLMENT_FAILED` and `COMPENSATION_REQUIRED` states expose cases requiring operational intervention. See `docs/phase-10-saga-orchestration.md`.
+  `event-contracts`                   Transport-level event envelope and
+                                      event names
 
+  `frontend`                          React customer-facing storefront
+  -----------------------------------------------------------------------
 
-## Reliability and recovery (Phase 11)
-Order, Inventory and Payment now use database-backed outboxes and inboxes. Kafka publication is retried from durable outbox rows; consumers deduplicate by event UUID. Failed listener records are routed to per-topic DLT topics after bounded retries. See `docs/phase-11-reliability-recovery.md` for semantics, limitations, and recovery SQL.
+## Technology Stack
 
+**Backend:** Java 21, Spring Boot, Spring Cloud Gateway, Spring Cloud
+Netflix Eureka, Spring Data JPA/Hibernate, Maven multi-module build.
 
-## Security (Phase 12)
-CommerceFlow now includes a dedicated Auth Service, BCrypt password hashing, short-lived JWT access tokens, Gateway authorization and independent JWT validation in each business service. Configure `COMMERCEFLOW_JWT_SECRET` identically across services. Read `docs/phase-12-security.md` before running. The fallback secret is local-only.
+**Frontend:** React, TypeScript, Vite, React Router, TanStack Query,
+Zustand, Tailwind CSS.
 
+**Infrastructure and data:** PostgreSQL, Apache Kafka, Docker, Docker
+Compose, Testcontainers.
 
-## Testing and quality assurance (Phase 13)
-The repository contains 45 JUnit 5 test methods across 15 test classes, including service unit tests, a PostgreSQL Testcontainers repository test, and a Kafka Testcontainers transport test. Run `mvn -B clean verify` with JDK 21/Maven 3.9+; Docker is required for Testcontainers tests. See `docs/phase-13-testing.md` for coverage, commands, reports and remaining gaps.
+**Observability and quality:** Spring Boot Actuator, Prometheus,
+Grafana, Grafana Tempo, OpenTelemetry, JUnit 5.
 
+## Key Features
 
-## Observability (Phase 14)
-Local monitoring stack: `docker compose up -d prometheus tempo grafana`. Prometheus: `http://localhost:9090`; Grafana: `http://localhost:3000`; Tempo: `http://localhost:3200`. Each Spring Boot service exposes `/actuator/health` and `/actuator/prometheus`. See [`docs/phase-14-observability.md`](docs/phase-14-observability.md) for setup, correlation IDs, tracing and security limitations. Replace all placeholder credentials before any network exposure.
+-   Product and category catalogue APIs.
+-   Customer registration and login through a dedicated authentication
+    service.
+-   BCrypt password hashing and short-lived JWT access tokens.
+-   Gateway authorization and JWT validation in business services.
+-   Order creation with catalogue validation and purchase-time price
+    snapshots.
+-   Inventory reservation with all-or-nothing handling across an order's
+    distinct products.
+-   Kafka-based asynchronous order, inventory, and payment events.
+-   Saga orchestration to coordinate payment outcomes and inventory
+    commit/release.
+-   Transactional outbox and inbox patterns for durable event
+    publication and deduplication.
+-   Bounded retries and dead-letter topics for failed Kafka listener
+    records.
+-   Health endpoints, metrics, and distributed tracing instrumentation.
+-   Docker-based local infrastructure and a single-host deployment
+    Compose configuration.
 
-## Phase 15 — Deployment and final project handoff
+## Order Processing Workflow
 
-The final planned phase adds a multi-stage Java 21 container build (`Dockerfile`), a single-host deployment stack (`docker-compose.deploy.yml`), an example environment file (`.env.deploy.example`), CI (`.github/workflows/ci.yml`), database backup/restore scripts, and deployment/operations documentation. The Maven reactor now binds Spring Boot's `repackage` goal so service modules produce executable Boot JARs for the container runtime.
+1.  The customer submits an order through the frontend and API Gateway.
+2.  The Order Service validates catalogue information and stores the
+    order with price snapshots.
+3.  The Order Service writes an `OrderCreated` event to its
+    transactional outbox.
+4.  The outbox relay publishes the event to Kafka.
+5.  The Inventory Service consumes the event and attempts an
+    all-or-nothing reservation for the order's distinct products.
+6.  Inventory publishes its outcome through its own outbox.
+7.  After a successful reservation, the Payment Service creates one
+    simulated payment record for the order and publishes a success or
+    failure outcome.
+8.  The Order Service coordinates the saga:
+    -   On payment success, it requests inventory finalization. The
+        order becomes `CONFIRMED` after the inventory commit succeeds.
+    -   On payment failure, it requests inventory release. The order
+        advances to `PAYMENT_FAILED` after the release succeeds.
+9.  Operationally significant failures can be represented by states such
+    as `FULFILLMENT_FAILED` and `COMPENSATION_REQUIRED`.
 
-Read [`docs/phase-15-deployment.md`](docs/phase-15-deployment.md) before deploying. Copy `.env.deploy.example` to `.env.deploy`, replace every placeholder, and run `./scripts/deploy.sh` (serial image builds; use `ENABLE_MONITORING=1` to add Prometheus/Grafana). The gateway and Grafana are loopback-bound; configure a TLS reverse proxy before remote access. Never commit `.env.deploy`.
+### Delivery and consistency model
 
-**Deployment caveat:** Docker Compose here is a single-host portfolio/demo deployment, not a highly available production system. It uses single-instance PostgreSQL/Kafka and local volumes. Production use requires managed/HA data services, secrets management, TLS/network hardening, off-host backups, alerting, and tested disaster recovery.
+Kafka delivery is **at least once**. Consumers use event identifiers and
+inbox records to deduplicate processing. The outbox/inbox design
+improves durability across database and message-broker boundaries, but
+the system does not claim global exactly-once delivery.
+
+### Simulated payments
+
+No real payment gateway is integrated. The payment service supports
+deterministic demo outcomes using:
+
+``` env
+PAYMENT_SIMULATION_OUTCOME=SUCCESS
+```
+
+or:
+
+``` env
+PAYMENT_SIMULATION_OUTCOME=FAILURE
+```
+
+Configure this value for the Payment Service before starting it.
+
+## Security
+
+-   Passwords are hashed using BCrypt.
+-   The Auth Service issues short-lived JWT access tokens.
+-   The API Gateway applies authorization rules.
+-   Business services independently validate JWTs.
+-   A shared JWT signing secret must be configured consistently across
+    services.
+
+The environment variable currently used by the services is
+`COMMERCEFLOW_JWT_SECRET`. It is retained as an internal configuration
+key; the public-facing project name is ShopConnect. The fallback secret
+is for local development only and must never be used in a deployed
+environment.
+
+See [`docs/phase-12-security.md`](docs/phase-12-security.md) before
+configuring authentication or deploying.
+
+## Observability
+
+The project includes Actuator health and Prometheus metrics endpoints,
+with Prometheus, Grafana, and Tempo available in the local Compose
+stack.
+
+  Tool         Local URL
+  ------------ -----------------------
+  Prometheus   http://localhost:9090
+  Grafana      http://localhost:3000
+  Tempo        http://localhost:3200
+
+Start the monitoring services with:
+
+``` bash
+docker compose up -d prometheus tempo grafana
+```
+
+Each Spring Boot service exposes health and Prometheus metrics endpoints
+through Actuator. Review
+[`docs/phase-14-observability.md`](docs/phase-14-observability.md) for
+setup details and limitations. Replace placeholder credentials before
+exposing monitoring endpoints beyond a trusted local environment.
+
+## Prerequisites
+
+-   JDK 21
+-   Maven 3.9 or later
+-   Docker Engine or Docker Desktop
+-   Docker Compose plugin
+-   Node.js and npm (for the frontend)
+
+Docker is required for the infrastructure stack and Testcontainers
+integration tests.
+
+## Local Setup
+
+### 1. Clone the repository
+
+``` bash
+git clone https://github.com/Vikasgabale9/shopconnect-ecommerce-platform.git
+cd shopconnect-ecommerce-platform
+```
+
+### 2. Configure environment variables
+
+``` bash
+cp .env.example .env
+```
+
+Open `.env` and replace the example values with local credentials and a
+strong development JWT secret. Do not commit `.env` or real secrets.
+
+### 3. Start infrastructure
+
+Review `docker-compose.yml` and the variables required by
+`.env.example`, then start the Compose stack:
+
+``` bash
+docker compose up -d
+docker compose ps
+```
+
+### 4. Build and verify backend modules
+
+From the repository root:
+
+``` bash
+mvn clean verify
+```
+
+Docker must be available for Testcontainers-based tests.
+
+### 5. Start or inspect individual services
+
+The service registry should be available before dependent services
+register with Eureka. Ensure PostgreSQL and Kafka are healthy before
+testing business services. Use the module configuration and phase
+documentation for service-specific startup details.
+
+> A running container does not necessarily mean the application is
+> ready. Check health status and logs before testing API calls.
+
+## Running the Frontend
+
+The frontend source is in `frontend/`.
+
+``` bash
+cd frontend
+npm install
+npm run dev
+```
+
+Vite prints the development URL in the terminal (normally
+`http://localhost:5173`).
+
+Create a production build with:
+
+``` bash
+npm run build
+```
+
+The frontend API base URL is configured in the frontend environment and
+`frontend/src/api.ts`. If using the Vite development proxy, ensure its
+target points to the API Gateway.
+
+## Testing
+
+Run the complete backend verification from the repository root:
+
+``` bash
+mvn -B clean verify
+```
+
+The test suite includes JUnit 5 service tests and Testcontainers-based
+PostgreSQL/Kafka integration tests. Docker is required for the
+integration tests.
+
+For phase-specific coverage and known gaps, see
+[`docs/phase-13-testing.md`](docs/phase-13-testing.md) and
+[`QA-AUDIT-REPORT.md`](QA-AUDIT-REPORT.md).
+
+## Deployment
+
+The repository includes a multi-stage Dockerfile and a separate
+single-host deployment Compose configuration.
+
+1.  Read [`docs/phase-15-deployment.md`](docs/phase-15-deployment.md).
+2.  Copy `.env.deploy.example` to `.env.deploy`.
+3.  Replace every placeholder, including database credentials and JWT
+    secrets.
+4.  Review exposed ports, network bindings, volumes, and resource
+    requirements.
+5.  Run:
+
+``` bash
+./scripts/deploy.sh
+```
+
+To include monitoring:
+
+``` bash
+ENABLE_MONITORING=1 ./scripts/deploy.sh
+```
+
+This deployment is intended for a single-host portfolio/demo
+environment. It uses single-instance PostgreSQL and Kafka with local
+volumes. It is not a highly available production architecture.
+Production deployment requires managed or highly available data
+services, secrets management, TLS, network hardening, off-host backups,
+alerting, and tested disaster recovery.
+
+## Repository Structure
+
+``` text
+shopconnect-ecommerce-platform/
+├── api-gateway/
+├── auth-service/
+├── deploy/
+├── docs/
+├── event-contracts/
+├── frontend/
+├── infrastructure/
+├── inventory-service/
+├── order-service/
+├── payment-service/
+├── product-service/
+├── scripts/
+├── service-registry/
+├── .github/
+├── Dockerfile
+├── docker-compose.yml
+├── docker-compose.deploy.yml
+├── .env.example
+├── .env.deploy.example
+├── pom.xml
+└── README.md
+```
+
+## Engineering Notes
+
+-   Each business service owns its database.
+-   Cross-service database access is intentionally avoided.
+-   HTTP is used for synchronous catalogue validation; Kafka is used for
+    asynchronous workflow events.
+-   Transactional outbox records bridge local database transactions and
+    event publication.
+-   Inbox records and event identifiers support idempotent consumer
+    handling.
+-   Retry and dead-letter handling are part of the recovery model.
+-   Payment processing is simulated and must not be represented as a
+    live payment integration.
+-   At-least-once event delivery must not be described as global
+    exactly-once processing.
+
+## Documentation
+
+The `docs/` directory contains phase-specific architecture,
+implementation, testing, security, reliability, observability, and
+deployment documentation. The project phases cover architecture, Maven
+foundation, service discovery, catalogue APIs, inventory, orders, Kafka,
+saga orchestration, reliability, security, testing, observability, and
+deployment.
+
+## Author
+
+**Vikas Gabale**
+
+-   GitHub: [@Vikasgabale9](https://github.com/Vikasgabale9)
+-   Repository:
+    [ShopConnect](https://github.com/Vikasgabale9/shopconnect-ecommerce-platform)
+-   Portfolio: [vikasgabale.in](https://vikasgabale.in)
+
+------------------------------------------------------------------------
+
+If you find a bug or have a suggestion, open an issue in the repository.

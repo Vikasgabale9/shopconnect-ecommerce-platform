@@ -4,7 +4,7 @@ export interface Category {
   slug: string
   description: string | null
   active: boolean
-  createdAt: string
+  createdAt: string 
   updatedAt: string
 }
 
@@ -19,6 +19,7 @@ export interface Product {
   status: ProductStatus
   categoryId: string
   categoryName: string
+  imageUrl: string | null
   createdAt: string
   updatedAt: string
 }

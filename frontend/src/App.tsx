@@ -17,7 +17,7 @@ import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { endpoints, errorMessage } from './api'
 import { useStore } from './store'
-import type { AuthResponse, Order, OrderStatus, Product } from './types'
+import type { AuthResponse, Order, OrderStatus, Product, RegisterResponse } from './types'
 
 const TERMINAL_ORDER_STATUSES: OrderStatus[] = [
   'INVENTORY_REJECTED',
@@ -38,7 +38,7 @@ function Heading({ index, title, sub }: { index: string; title: string; sub?: st
   return (
     <div className="border-b-2 border-ink py-10 md:py-16">
       <p className="mono mb-4 text-[10px] uppercase tracking-[.2em] text-muted">
-        {index} / COMMERCEFLOW SYSTEMS
+        {index} / SHOPCONNECT SYSTEMS
       </p>
       <h1 className="text-5xl font-black uppercase leading-[.88] tracking-[-.075em] md:text-8xl">
         {title}
@@ -52,24 +52,50 @@ function Notice({ children }: { children: ReactNode }) {
   return <div className="border border-ink bg-white p-4 mono text-xs leading-6">{children}</div>
 }
 
+
 function ProductTile({ product }: { product: Product }) {
   const add = useStore((state) => state.add)
+  const [imageFailed, setImageFailed] = useState(false)
+
   return (
     <article className="grid-cell flex min-w-0 flex-col bg-white">
       <Link to={`/product/${product.id}`} className="group block">
         <div className="relative flex aspect-square items-center justify-center overflow-hidden border-b border-ink bg-paper p-5 text-center">
-          <span className="absolute left-3 top-3 mono text-[9px] text-muted">{product.sku}</span>
-          <span className="break-all text-5xl font-black uppercase leading-[.85] tracking-[-.08em] text-ink md:text-7xl">
-            {product.name.slice(0, 2)}
+          <span className="absolute left-3 top-3 z-10 mono text-[9px] text-muted">
+            {product.sku}
           </span>
-          <span className="absolute bottom-3 right-3 mono text-[9px] uppercase text-muted">NO IMAGE ASSET</span>
+
+          {product.imageUrl && !imageFailed ? (
+            <img
+              src={product.imageUrl}
+              alt={product.name}
+              loading="lazy"
+              onError={() => setImageFailed(true)}
+              className="h-full w-full object-contain mix-blend-multiply transition-transform duration-300 group-hover:scale-105"
+            />
+          ) : (
+            <>
+              <span className="break-all text-5xl font-black uppercase leading-[.85] tracking-[-.08em] text-ink md:text-7xl">
+                {product.name.slice(0, 2)}
+              </span>
+              <span className="absolute bottom-3 right-3 mono text-[9px] uppercase text-muted">
+                NO IMAGE AVAILABLE
+              </span>
+            </>
+          )}
         </div>
+
         <div className="p-3 md:p-4">
-          <p className="mono text-[9px] uppercase text-muted">{product.categoryName || 'UNCATEGORIZED'}</p>
-          <h3 className="mt-2 min-h-10 text-base font-bold uppercase leading-tight">{product.name}</h3>
+          <p className="mono text-[9px] uppercase text-muted">
+            {product.categoryName || 'UNCATEGORIZED'}
+          </p>
+          <h3 className="mt-2 min-h-10 text-base font-bold uppercase leading-tight">
+            {product.name}
+          </h3>
           <p className="mono mt-3 text-sm">{money(product.price)}</p>
         </div>
       </Link>
+
       <button
         onClick={() => add(product)}
         className="signal-button mt-auto border-t border-ink p-3 text-left"
@@ -175,7 +201,7 @@ function Shell({ children }: { children: ReactNode }) {
     <div className="min-h-screen bg-paper text-ink">
       <header className="sticky top-0 z-30 border-b border-ink bg-paper">
         <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-4 px-4 py-4 md:px-8">
-          <Link to="/" className="shrink-0 text-xl font-black tracking-tighter md:text-2xl">CF/COMMERCEFLOW</Link>
+          <Link to="/" className="shrink-0 text-xl font-black tracking-tighter md:text-2xl">SHOPCONNECT</Link>
           <form className="order-3 flex w-full border-b border-ink md:order-none md:mx-6 md:max-w-md md:flex-1" onSubmit={submitSearch}>
             <input
               aria-label="Search products"
@@ -216,13 +242,13 @@ function Shell({ children }: { children: ReactNode }) {
       <footer className="mt-24 border-t border-ink bg-ink px-4 py-10 text-white md:px-8">
         <div className="mx-auto flex max-w-[1600px] flex-col justify-between gap-8 md:flex-row">
           <div>
-            <div className="text-3xl font-black tracking-tighter">COMMERCEFLOW.</div>
+            <div className="text-3xl font-black tracking-tighter">SHOPCONNECT.</div>
             <p className="mono mt-3 max-w-md text-[10px] uppercase leading-5 text-white/70">
               A distributed commerce system. Catalogue reads are public. Order execution is authenticated. Payments are simulated by the backend.
             </p>
           </div>
           <div className="mono text-[10px] uppercase leading-6 text-white/70">
-            API / SPRING CLOUD GATEWAY<br />EVENT BUS / APACHE KAFKA<br />SERVICE DISCOVERY / EUREKA<br />© COMMERCEFLOW / 2026
+            API / SPRING CLOUD GATEWAY<br />EVENT BUS / APACHE KAFKA<br />SERVICE DISCOVERY / EUREKA<br />© SHOPCONNECT / 2026
           </div>
         </div>
       </footer>
@@ -240,7 +266,7 @@ function Home() {
     <>
       <section className="grid min-h-[480px] grid-cols-1 border-x border-ink md:grid-cols-[1.3fr_.7fr]">
         <div className="flex flex-col justify-between border-b border-ink p-6 md:border-b-0 md:border-r md:p-12">
-          <p className="mono text-xs uppercase tracking-widest">Issue 001 / Engineered commerce</p>
+          <p className="mono text-xs uppercase tracking-widest">Issue 001 / Engineered e-commerce</p>
           <h1 className="my-16 text-6xl font-black uppercase leading-[.82] tracking-[-.08em] md:text-[9rem]">Buy<br />Less<br />Guess.</h1>
           <div className="flex items-end justify-between gap-4">
             <p className="mono max-w-xs text-[10px] uppercase leading-5 text-muted">A product catalogue connected to a distributed order, inventory and payment workflow.</p>
@@ -248,9 +274,9 @@ function Home() {
           </div>
         </div>
         <div className="flex flex-col justify-between bg-white p-6 md:p-10">
-          <div className="mono text-[10px] uppercase">System / CF-001</div>
+          <div className="mono text-[10px] uppercase">System / SC-001</div>
           <div className="my-12">
-            <div className="border-y-2 border-ink py-5 text-center text-8xl font-black tracking-[-.1em]">CF/</div>
+            <div className="border-y-2 border-ink py-5 text-center text-8xl font-black tracking-[-.1em]">SC/</div>
             <div className="mono mt-3 text-center text-[10px] uppercase tracking-[.25em]">Catalogue / Order / Event</div>
           </div>
           <div className="mono text-[10px] uppercase leading-6">NO FLOATING CARDS.<br />NO FAKE PAYMENT UI.<br />JUST THE SYSTEM.</div>
@@ -336,6 +362,12 @@ function ProductDetail() {
   const { data: product, isLoading, error } = useQuery({ queryKey: ['product', id], queryFn: () => endpoints.product(id), enabled: Boolean(id) })
   const add = useStore((state) => state.add)
   const [quantity, setQuantity] = useState(1)
+  const [detailImageFailed, setDetailImageFailed] = useState(false)
+
+  useEffect(() => {
+    setDetailImageFailed(false)
+  }, [id, product?.imageUrl])
+
   if (isLoading) return <div className="py-20 mono">LOADING PRODUCT...</div>
   if (error || !product) return <div className="py-20"><Notice>{error ? errorMessage(error) : 'PRODUCT NOT FOUND'}</Notice></div>
 
@@ -343,8 +375,20 @@ function ProductDetail() {
     <>
       <div className="py-5 mono text-[10px] uppercase"><Link to="/shop" className="underline">CATALOG</Link> / {product.sku}</div>
       <div className="grid border-x border-t border-ink md:grid-cols-2">
-        <div className="flex aspect-square items-center justify-center border-b border-ink bg-white md:border-b-0 md:border-r">
-          <span className="text-[10rem] font-black tracking-[-.12em] text-ink">{product.name.slice(0, 2).toUpperCase()}</span>
+        <div className="relative flex aspect-square items-center justify-center overflow-hidden border-b border-ink bg-white p-6 md:border-b-0 md:border-r">
+          {product.imageUrl && !detailImageFailed ? (
+            <img
+              src={product.imageUrl}
+              alt={product.name}
+              loading="eager"
+              onError={() => setDetailImageFailed(true)}
+              className="h-full w-full object-contain"
+            />
+          ) : (
+            <span className="text-[10rem] font-black tracking-[-.12em] text-ink">
+              {product.name.slice(0, 2).toUpperCase()}
+            </span>
+          )}
         </div>
         <div className="flex flex-col justify-between p-6 md:p-12">
           <div>
@@ -437,16 +481,37 @@ function AuthPage({ mode }: { mode: 'login' | 'register' }) {
     resolver: zodResolver(schema),
     defaultValues: { email: '', password: '' },
   })
-  const mutation = useMutation({
-    mutationFn: (values: AuthFormValues) => mode === 'login' ? endpoints.login(values) : endpoints.register(values),
+  const mutation = useMutation<AuthResponse | RegisterResponse, Error, AuthFormValues>({
+    mutationFn: async (values) => {
+      if (mode === 'login') {
+        return endpoints.login(values)
+      }
+
+      return endpoints.register(values)
+    },
     onSuccess: (data) => {
       if (mode === 'login') {
-        setSession(data as AuthResponse)
+        if (!('accessToken' in data)) {
+          setMessage('Invalid login response from server')
+          return
+        }
+
+        setSession(data)
+
         const requestedNext = searchParams.get('next')
-        const safeNext = requestedNext?.startsWith('/') && !requestedNext.startsWith('//') ? requestedNext : '/checkout'
+        const safeNext =
+          requestedNext?.startsWith('/') && !requestedNext.startsWith('//')
+            ? requestedNext
+            : '/checkout'
+
         navigate(safeNext, { replace: true })
       } else {
-        navigate(`/login?registered=1${searchParams.get('next') ? `&next=${encodeURIComponent(searchParams.get('next') || '')}` : ''}`, { replace: true })
+        const next = searchParams.get('next')
+
+        navigate(
+          `/login?registered=1${next ? `&next=${encodeURIComponent(next)}` : ''}`,
+          { replace: true },
+        )
       }
     },
     onError: (error) => setMessage(errorMessage(error)),
