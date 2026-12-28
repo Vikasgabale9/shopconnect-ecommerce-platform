@@ -1,0 +1,4 @@
+package com.commerceflow.product.exception;
+public class NotFoundException extends RuntimeException {
+    public NotFoundException(String message) { super(message); }
+}
