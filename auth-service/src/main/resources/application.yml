@@ -6,7 +6,7 @@ spring:
   datasource:
     url: ${AUTH_DB_URL:jdbc:postgresql://localhost:5432/auth_db}
     username: ${POSTGRES_USER:commerce}
-    password: ${POSTGRES_PASSWORD:change_this_local_password}
+    password: ${POSTGRES_PASSWORD:TIGER}
   jpa:
     hibernate:
       ddl-auto: validate
@@ -19,7 +19,7 @@ eureka:
       defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
 commerceflow:
   security:
-    jwt-secret: ${COMMERCEFLOW_JWT_SECRET:local_only_change_this_secret_32_bytes_minimum}
+    jwt-secret: ${COMMERCEFLOW_JWT_SECRET:mDFGHJKLHGJKLJftgyhujikoiouigyfughjklljihoguiyfutgyhkjguiyJHBKJLHGKIYFVHJBKJ}
     access-token-ttl-seconds: ${ACCESS_TOKEN_TTL_SECONDS:900}
 management:
   endpoints:

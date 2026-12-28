@@ -1,3 +1,4 @@
+
 package com.commerceflow.product.dto;
 
 import jakarta.validation.constraints.*;
@@ -8,6 +9,8 @@ public record ProductRequest(
     @NotBlank @Size(max = 64) String sku,
     @NotBlank @Size(max = 160) String name,
     @Size(max = 2000) String description,
-    @NotNull @DecimalMin(value = "0.01") @Digits(integer = 10, fraction = 2) BigDecimal price,
-    @NotNull UUID categoryId
+    @NotNull @DecimalMin(value = "0.01")
+    @Digits(integer = 10, fraction = 2) BigDecimal price,
+    @NotNull UUID categoryId,
+    @Size(max = 2048) String imageUrl
 ) {}
